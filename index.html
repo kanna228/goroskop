@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гороскоп по дате рождения</title>
+<meta name="claude:search" content="Страница на русском, где человек выбирает дату рождения, видит карту неба с положениями Солнца, Луны и планет на этот день, читает короткий текст о характере и оценивает его точность от 0 до 5. Тёмно-синий фон, золотистый круг зодиака. Гороскоп, натальная карта, знаки зодиака.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@500;600&family=Golos+Text:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a1524;--deep:#060e19;--field:#14243a;--line:#8d7950;--gold:#d8b976;--ink:#f3ead3;--soft:#b9b7ad}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;max-width:1240px;min-height:100vh;margin:auto;padding:24px max(5vw,16px)}
+h1,h2,.reading{font-family:Cormorant,Georgia,serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05}
+h2{font-size:clamp(40px,6vw,60px);line-height:1}
+p{margin:0}
+figure{margin:0}
+svg{display:block;width:100%;height:auto}
+figcaption{text-align:center;color:var(--soft);font-size:14px;margin-top:8px}
+.ring{fill:none;stroke:var(--line)}
+svg text{font:600 17px Cormorant,Georgia,serif;fill:var(--soft);text-anchor:middle;dominant-baseline:central}
+svg text.on{fill:var(--ink)}
+form{display:grid;gap:20px}
+.date{display:grid;grid-template-columns:4fr 6fr 5fr;gap:10px;border:0;padding:0;margin:0}
+label{display:grid;gap:6px;font-size:14px;color:var(--soft)}
+select{appearance:none;width:100%;height:52px;padding:0 12px;font:500 17px "Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px}
+.go{height:54px;border:0;border-radius:4px;background:var(--gold);color:#14100a;font:500 17px "Golos Text",system-ui,sans-serif;cursor:pointer}
+.go:hover{background:#e8cd90}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.err{color:#ffb4a0;min-height:1.55em}
+#out{display:grid;gap:20px}
+#sky{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:4px 16px;font-size:15px;color:var(--soft)}
+#sky i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:9px}
+.reading{font-size:clamp(21px,2.3vw,25px);line-height:1.32;font-weight:500;text-wrap:pretty}
+.rate{border:0;border-top:1px solid var(--line);margin:0;padding:18px 0 0;display:grid;gap:10px}
+.rate legend{float:left;padding:0;font-weight:500;font-size:17px}
+.marks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.marks button{height:52px;border:1px solid var(--line);border-radius:4px;background:var(--field);color:var(--ink);font:500 19px "Golos Text",system-ui,sans-serif;cursor:pointer}
+.marks button[aria-pressed=true]{background:var(--gold);color:#14100a;border-color:var(--gold)}
+.ends{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:var(--soft)}
+.ends span:last-child{text-align:right}
+.small{font-size:14px;color:var(--soft)}
+#kept{font-size:17px}
+@media(max-width:720px){
+main{grid-template-columns:minmax(0,1fr);align-content:start;gap:20px;padding-block:20px 36px}
+h1{text-align:center}
+figure{width:min(100%,46vh,380px);min-width:min(100%,270px);margin:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<figure>
+<svg id="map" viewBox="-200 -200 400 400" role="img" aria-labelledby="cap"></svg>
+<figcaption id="cap"></figcaption>
+</figure>
+<div>
+<form id="ask" novalidate>
+<h1>Ваш гороскоп по дате рождения</h1>
+<fieldset class="date" aria-label="Дата рождения">
+<label for="d">День<select id="d"><option value="">–</option></select></label>
+<label for="m">Месяц<select id="m"><option value="">–</option></select></label>
+<label for="y">Год<select id="y"><option value="">–</option></select></label>
+</fieldset>
+<button class="go" id="go">Узнать гороскоп</button>
+<p class="err" id="err" role="alert"></p>
+</form>
+<section id="out" hidden tabindex="-1" style="outline:0" aria-live="polite">
+<h2 id="sign"></h2>
+<ul id="sky"></ul>
+<p class="reading" id="text"></p>
+<fieldset class="rate">
+<legend>Насколько это похоже на вас?</legend>
+<div class="marks" id="marks"></div>
+<div class="ends"><span>0: совсем не про меня</span><span>5: точно про меня</span></div>
+</fieldset>
+<p id="kept" role="status">Сначала оцените сами и пока не показывайте экран соседу: чужое мнение влияет на оценку.</p>
+</section>
+</div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),R=Math.PI/180,mod=x=>((x%360)+360)%360;
+const TEXT='Вам важно, чтобы окружающие вас ценили и уважали, но иногда вы бываете слишком строги к себе. Внешне вы выглядите уверенным человеком, но внутри порой сомневаетесь, правильно ли поступили. У вас есть способности, которые вы ещё не раскрыли до конца. Вы цените свободу и не любите, когда вас ограничивают, но в близких отношениях вам нужна стабильность. Иногда вы общительны и открыты, а иногда хочется побыть одному.';
+const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const SIGNS=['Овен','Телец','Близнецы','Рак','Лев','Дева','Весы','Скорпион','Стрелец','Козерог','Водолей','Рыбы'];
+const IN=['в Овне','в Тельце','в Близнецах','в Раке','во Льве','в Деве','в Весах','в Скорпионе','в Стрельце','в Козероге','в Водолее','в Рыбах'];
+// Последний день знака, который начался в прошлом месяце (январь: Козерог до 20-го)
+const LAST=[20,18,20,20,20,21,22,23,23,23,22,21];
+const signOf=(d,m)=>(d<=LAST[m-1]?m+8:m+9)%12;
+
+// Средние элементы орбит (JPL, 1800–2050): a, e, i, L, долгота перигелия, узел; ниже их изменение за век
+const ORB={
+Меркурий:[[.38709927,.20563593,7.00497902,252.2503235,77.45779628,48.33076593],[3.7e-7,1.906e-5,-.00594749,149472.67411175,.16047689,-.12534081]],
+Венера:[[.72333566,.00677672,3.39467605,181.9790995,131.60246718,76.67984255],[3.9e-6,-4.107e-5,-.0007889,58517.81538729,.00268329,-.27769418]],
+Земля:[[1.00000261,.01671123,-.00001531,100.46457166,102.93768193,0],[5.62e-6,-4.392e-5,-.01294668,35999.37244981,.32327364,0]],
+Марс:[[1.52371034,.0933941,1.84969142,-4.55343205,-23.94362959,49.55953891],[1.847e-5,7.882e-5,-.00813131,19140.30268499,.44441088,-.29257343]],
+Юпитер:[[5.202887,.04838624,1.30439695,34.39644051,14.72847983,100.47390909],[-.00011607,-.00013253,-.00183714,3034.74612775,.21252668,.20469106]],
+Сатурн:[[9.53667594,.05386179,2.48599187,49.95424423,92.59887831,113.66242448],[-.0012506,-.00050991,.00193609,1222.49362201,-.41897216,-.28867794]]};
+function helio(n,T){
+  const [a,e,i,L,w,O]=ORB[n][0].map((v,k)=>v+ORB[n][1][k]*T),M=mod(L-w)*R;
+  let E=M;for(let k=0;k<12;k++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+  const x=a*(Math.cos(E)-e),y=a*Math.sqrt(1-e*e)*Math.sin(E),p=(w-O)*R,o=O*R,c=Math.cos(i*R);
+  const u=x*Math.cos(p)-y*Math.sin(p),v=x*Math.sin(p)+y*Math.cos(p);
+  return [u*Math.cos(o)-v*c*Math.sin(o),u*Math.sin(o)+v*c*Math.cos(o)];
+}
+function moon(t){
+  const s=x=>Math.sin(x*R),M=134.963+13.064993*t,D=297.85+12.190749*t,S=357.529+.98560028*t,F=93.272+13.22935*t;
+  return mod(218.316+13.176396*t+6.289*s(M)+1.274*s(2*D-M)+.658*s(2*D)+.214*s(2*M)-.186*s(S)-.114*s(2*F)+.059*s(2*D-2*M)+.057*s(2*D-S-M)+.053*s(2*D+M)+.046*s(2*D-S)-.041*s(S-M));
+}
+// Геоцентрические эклиптические долготы на полдень UTC
+function skyAt(y,m,d){
+  const t=(Date.UTC(y,m-1,d,12)-Date.UTC(2000,0,1,12))/864e5,T=t/36525,E=helio('Земля',T),r={Луна:moon(t)};
+  for(const n of ['Меркурий','Венера','Солнце','Марс','Юпитер','Сатурн']){
+    const h=n==='Солнце'?[0,0]:helio(n,T);
+    r[n]=mod(Math.atan2(h[1]-E[1],h[0]-E[0])/R+1.397*T);
+  }
+  return r;
+}
+
+const BODY=[['Луна',36,6,'#e9e6dc'],['Меркурий',52,4,'#a99f92'],['Венера',68,6,'#f0c9a0'],['Солнце',85,11,'#f2c14e'],['Марс',102,5,'#d9674a'],['Юпитер',118,8.5,'#c79a6b'],['Сатурн',135,7,'#9fb0c4']];
+const at=(r,a)=>[r*-Math.cos(a*R),r*Math.sin(a*R)].map(v=>v.toFixed(2)); // 0° Овна слева, счёт против часовой стрелки
+{
+  let s='<circle r="196" fill="#0e1d31"/><circle r="152" fill="#060e19"/>';
+  s+=[196,190,152].map(r=>`<circle class="ring" r="${r}"/>`).join('');
+  for(let a=0;a<360;a+=5){const [x,y]=at(152,a),[X,Y]=at(a%30?147:190,a);s+=`<path class="ring" d="M${x} ${y}L${X} ${Y}"/>`}
+  SIGNS.forEach((n,i)=>{
+    const a=i*30+15,[x,y]=at(171,a);let turn=-90-a;turn=((turn+180)%360+360)%360-180;if(Math.abs(turn)>90)turn+=180;
+    s+=`<text id="z${i}" transform="translate(${x} ${y}) rotate(${turn})">${n}</text>`;
+  });
+  s+=BODY.map(b=>`<circle class="ring" r="${b[1]}" opacity=".45"/>`).join('');
+  s+='<circle r="12" fill="#3f78a8"/><path d="M-12 0a12 12 0 0 0 24 0a14 9 0 0 1-24 0" fill="#285679"/>';
+  s+=BODY.map((b,i)=>`<g id="b${i}">${b[0]==='Сатурн'?'<ellipse rx="13" ry="4" fill="none" stroke="#d6c28e" stroke-width="2" transform="rotate(-20)"/>':''}<circle r="${b[2]}" fill="${b[3]}"/></g>`).join('');
+  $('map').innerHTML=s;
+}
+let now={},raf;
+function place(p){now=p;BODY.forEach((b,i)=>$('b'+i).setAttribute('transform',`translate(${at(b[1],p[b[0]])})`))}
+function turnTo(p,done){
+  cancelAnimationFrame(raf);
+  if(document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches){place(p);return done()}
+  const from={...now},t0=performance.now(),D=2200;
+  const step=t=>{
+    const k=Math.min(1,Math.max(0,(t-t0)/D)),e=k<.5?4*k*k*k:1-((2-2*k)**3)/2,q={};
+    BODY.forEach((b,i)=>{q[b[0]]=from[b[0]]+(mod(p[b[0]]-from[b[0]])+360*(i<4?2:1))*e});
+    place(q);if(k<1)raf=requestAnimationFrame(step);else{place(p);done()}
+  };
+  raf=requestAnimationFrame(step);
+}
+
+const today=new Date(),Y=today.getFullYear(),opt=(v,t)=>`<option value="${v}">${t}</option>`;
+$('d').innerHTML+=Array.from({length:31},(_,i)=>opt(i+1,i+1)).join('');
+$('m').innerHTML+=MONTHS.map((n,i)=>opt(i+1,n)).join('');
+$('y').innerHTML+=Array.from({length:91},(_,i)=>opt(Y-10-i,Y-10-i)).join('');
+place(skyAt(Y,today.getMonth()+1,today.getDate()));
+$('cap').textContent='Небо сегодня, '+today.getDate()+' '+MONTHS[today.getMonth()];
+
+let rate=null,shown=false,busy=false;
+const val=()=>['d','m','y'].map(i=>+$(i).value);
+$('marks').innerHTML=[0,1,2,3,4,5].map(n=>`<button type="button" id="r${n}" aria-pressed="false">${n}</button>`).join('');
+function mark(n){
+  rate=n;for(let i=0;i<6;i++)$('r'+i).setAttribute('aria-pressed',i===n);
+  $('kept').textContent=`Ваша оценка: ${n} из 5. Запомните её, мы к ней вернёмся.`;
+}
+for(let i=0;i<6;i++)$('r'+i).onclick=()=>mark(i);
+function show(d,m,y,p){
+  const s=signOf(d,m);shown=true;busy=false;
+  $('sign').textContent=SIGNS[s];$('z'+s).classList.add('on');
+  $('sky').innerHTML=BODY.map(b=>`<li><i style="background:${b[3]}"></i>${b[0]} ${IN[b[0]==='Солнце'?s:Math.floor(p[b[0]]/30)]}</li>`).join('');
+  $('text').textContent=TEXT;
+  $('cap').textContent=`Небо ${d} ${MONTHS[m-1]} ${y} года, полдень`;
+  $('ask').hidden=true;$('out').hidden=false;
+}
+$('ask').onsubmit=e=>{
+  e.preventDefault();if(busy)return;
+  const [d,m,y]=val();
+  if(!d||!m||!y)return $('err').textContent='Выберите день, месяц и год.';
+  if(new Date(Date.UTC(y,m-1,d)).getUTCDate()!==d)return $('err').textContent='Такой даты нет в календаре. Проверьте день и месяц.';
+  $('err').textContent='';busy=true;$('go').textContent='Рассчитываем положение планет…';
+  $('cap').textContent=`Небо ${d} ${MONTHS[m-1]} ${y} года`;
+  const p=skyAt(y,m,d);
+  turnTo(p,()=>{
+    show(d,m,y,p);$('out').focus({preventScroll:true});
+  });
+};
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({v:val(),shown,rate}));
+const back=s=>{if(!s?.v)return;['d','m','y'].forEach((i,k)=>$(i).value=s.v[k]||'');if(s.shown){const p=skyAt(s.v[2],s.v[1],s.v[0]);place(p);show(...s.v,p)}if(s.rate!=null)mark(s.rate)};
+hot?.ready?hot.ready(back):back(hot?.data);
+}
+</script>
+</body>
+</html>
